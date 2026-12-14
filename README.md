@@ -1,7 +1,7 @@
 # bitcoind-rpc-client
 
 A JSON-RPC client for Bitcoin Core, with blocking and async implementations
-that share one typed method set. The types follow Core v31.1 and accept
+that share one typed method set. The types follow Core v32.1 and accept
 replies from v29 onward.
 
 ## Install
@@ -220,7 +220,12 @@ plus the two batched forms `get_block_hashes` and `get_block_headers` (see
 `decodepsbt`, `analyzepsbt`, `finalizepsbt`, `descriptorprocesspsbt`,
 `combinepsbt`, `joinpsbts`, `converttopsbt` and `utxoupdatepsbt`, with
 `deriveaddresses` on `UtilRpc`. `decodepsbt`'s result is modelled in full,
-including the Taproot fields and the BIP 373 MuSig2 fields added in v31.
+including the Taproot fields, the BIP 373 MuSig2 fields added in v31, and
+the BIP 370 PSBTv2 fields added in v32. From v32, `createpsbt` and
+`converttopsbt` make version 2 PSBTs by default, and decoding one gives
+`PsbtDecoded::tx == None`: its transaction fields come back on the inputs
+and outputs instead. Pass `Some(0)` as `psbt_version` to get a version 0
+PSBT, for example to hand to `joinpsbts`, which only takes version 0.
 
 Every BTC-denominated field is an `Amount` (whole satoshis) and every fee rate
 a `FeeRate` (satoshis per kvB), never an `f64`. Both convert to and from the
@@ -248,23 +253,34 @@ Use the extension-trait pattern above for anything on the "not covered" list.
 
 ### Node versions
 
-The result types are transcribed from Bitcoin Core v31.1. A node running
-v29 or v30 works too: every field Core added after v29 is an `Option` that
-comes back `None` from an older node, and each such field's doc comment
-names the release that introduced it (`getblock`'s `coinbase_tx`,
-`getmempoolinfo`'s cluster-mempool limits, `getpeerinfo`'s inventory
-counters, and so on). Fields a newer node adds that this crate does not know
-about are ignored. Nodes before v29 are not supported: v29 is where Core
-switched to JSON-RPC 2.0 replies, which the transport relies on.
+The result types are transcribed from Bitcoin Core v31.1, plus every field
+v32.1 added. A node running v29, v30 or v31 works too: every field Core
+added after v29 is an `Option` that comes back `None` from an older node,
+and each such field's doc comment names the release that introduced it
+(`getblock`'s `coinbase_tx`, `getmempoolinfo`'s cluster-mempool limits,
+`getmempoolentry`'s `vsize_bip141`, `getnetworkinfo`'s `inv_buckets`, and so
+on). Fields a newer node adds that this crate does not know about are
+ignored. Nodes before v29 are not supported: v29 is where Core switched to
+JSON-RPC 2.0 replies, which the transport relies on.
 
-This crate has been verified against the Bitcoin Core v31.1 source and
+A few arguments exist only from v32: `psbt_version` on `create_psbt` and
+`convert_to_psbt`, and `options` on `estimate_smart_fee`. Leave them `None`
+for an older node. A trailing `None` is not sent at all, so the request is
+the same one an older node has always accepted.
+
+This crate has been verified against the Bitcoin Core v31.1 source, against
+the changes v32.1 makes to the `help` output of every wrapped RPC, and
 against a mock HTTP server (see `tests/`). The PSBT result types are
 additionally checked against payloads captured from a live bitcoind v31.1 on
 regtest (`tests/data/`): each one is deserialized and re-serialized, so a
 field this crate failed to model would show up as missing. Every read-only
 method has also been exercised, through both clients, against a live Bitcoin
 Core v29.0 mainnet node; `tests/live_node.rs` repeats that survey against any
-node you point it at (ignored by default, see its module docs).
+node you point it at (ignored by default, see its module docs). For v31.1
+and v32.1 the survey ran on genesis-only `-chain=main` nodes. On those, every
+type deserialized and the PSBT chain worked end to end. The batch and
+response-size checks need more than one block, and failed there on both
+versions alike.
 
 ## Errors
 

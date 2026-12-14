@@ -167,6 +167,13 @@ pub struct Transaction {
     /// `serde(flatten)`, since Core emits it from the same `TxToUniv` call.
     #[cfg_attr(feature = "serde", serde(default))]
     pub fee: Option<Amount>,
+    /// The sigop-adjusted virtual size, in vbytes. Only present from
+    /// `getrawtransaction`, and only while the transaction is in the
+    /// mempool.
+    ///
+    /// Absent from nodes before Bitcoin Core v32, so `None` there.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub vsize_adjusted: Option<u64>,
 }
 
 /// One input of `createrawtransaction`.
@@ -254,10 +261,26 @@ pub struct TestMempoolAcceptResult {
     /// fully validated because another transaction in the list failed.
     #[cfg_attr(feature = "serde", serde(default))]
     pub allowed: Option<bool>,
-    /// Virtual transaction size as defined in BIP 141. Only present when
-    /// `allowed` is `true`.
+    /// The larger of the sigop-adjusted size (`-bytespersigop`) and the
+    /// BIP 141 virtual size. Only present when `allowed` is `true`.
+    ///
+    /// Absent from nodes before Bitcoin Core v32, so `None` there.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub vsize_adjusted: Option<u64>,
+    /// Same value as [`vsize_adjusted`](Self::vsize_adjusted): the
+    /// sigop-adjusted virtual size, not the BIP 141 one Core's docs claimed
+    /// before v32. Only present when `allowed` is `true`.
+    ///
+    /// Core v32 deprecates it in favour of `vsize_adjusted` and
+    /// `vsize_bip141`, but still sends it.
     #[cfg_attr(feature = "serde", serde(default))]
     pub vsize: Option<u64>,
+    /// Virtual transaction size as defined in BIP 141. Only present when
+    /// `allowed` is `true`.
+    ///
+    /// Absent from nodes before Bitcoin Core v32, so `None` there.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub vsize_bip141: Option<u64>,
     /// Transaction fees. Only present when `allowed` is `true`.
     #[cfg_attr(feature = "serde", serde(default))]
     pub fees: Option<TestMempoolAcceptFees>,

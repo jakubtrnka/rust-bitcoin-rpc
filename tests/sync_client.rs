@@ -8,7 +8,7 @@ use bitcoin_rpc::sync::{
 };
 use bitcoin_rpc::types::{
     Amount, BlockTemplateRequest, CreateRawTransactionInput, CreateRawTransactionOutput,
-    DerivedAddresses, DescriptorRange, DescriptorRequest, FeeRate, SighashType,
+    DerivedAddresses, DescriptorRange, DescriptorRequest, FeeEstimateOptions, FeeRate, SighashType,
 };
 use bitcoin_rpc::{Auth, Error};
 use common::fixtures::{
@@ -578,7 +578,9 @@ fn estimate_smart_fee_sends_both_params_and_deserializes_the_errors_only_shape()
     )]);
     let client = ClientBuilder::new(server.url()).build().unwrap();
 
-    let est = client.estimate_smart_fee(6, Some("conservative")).unwrap();
+    let est = client
+        .estimate_smart_fee(6, Some("conservative"), None)
+        .unwrap();
     assert_eq!(est.feerate, None);
     assert_eq!(
         est.errors,
@@ -655,6 +657,10 @@ fn all_54_typed_methods_send_the_expected_wire_form() {
         amount: Amount::from_sat(1_000_000),
     }];
     let raw_txs = ["0200000001abcdef".to_string()];
+    let fee_options = FeeEstimateOptions {
+        fee_rate_estimator: Some("block_policy".to_string()),
+        verbosity: Some(2),
+    };
     let request = BlockTemplateRequest::default();
     let psbts = ["cHNidP8BAFIC".to_string(), "cHNidP8BAFID".to_string()];
     let descriptors = [
@@ -706,17 +712,24 @@ fn all_54_typed_methods_send_the_expected_wire_form() {
     let _ = client.create_raw_transaction(&inputs, &outputs, Some(800000), Some(true), Some(2));
     let _ = client.decode_raw_transaction("hex1", Some(true));
     let _ = client.test_mempool_accept(&raw_txs, Some(FeeRate::from_sat_per_kvb(50_000_000)));
-    let _ = client.estimate_smart_fee(6, Some("conservative"));
+    let _ = client.estimate_smart_fee(6, Some("conservative"), Some(&fee_options));
     let _ = client.uptime();
     let _ = client.stop();
     let _ = client.help(Some("getblockcount"));
     let _ = client.get_rpc_info();
     let _ = client.validate_address("addr1");
     let _ = client.get_index_info(Some("txindex"));
-    let _ = client.create_psbt(&inputs, &outputs, Some(800000), Some(true), Some(2));
+    let _ = client.create_psbt(
+        &inputs,
+        &outputs,
+        Some(800000),
+        Some(true),
+        Some(2),
+        Some(0),
+    );
     let _ = client.combine_psbt(&psbts);
     let _ = client.join_psbts(&psbts);
-    let _ = client.convert_to_psbt("hex1", Some(true), Some(false));
+    let _ = client.convert_to_psbt("hex1", Some(true), Some(false), Some(2));
     let _ = client.utxo_update_psbt("cHNidP8BAFIC", Some(&descriptors));
     let _ = client.finalize_psbt("cHNidP8BAFIC", Some(false));
     let _ = client.descriptor_process_psbt(
@@ -777,7 +790,10 @@ fn all_54_typed_methods_send_the_expected_wire_form() {
         ),
         ("decoderawtransaction", json!(["hex1", true])),
         ("testmempoolaccept", json!([["0200000001abcdef"], 0.5])),
-        ("estimatesmartfee", json!([6, "conservative"])),
+        (
+            "estimatesmartfee",
+            json!([6, "conservative", {"fee_rate_estimator": "block_policy", "verbosity": 2}]),
+        ),
         ("uptime", json!([])),
         ("stop", json!([])),
         ("help", json!(["getblockcount"])),
@@ -791,12 +807,13 @@ fn all_54_typed_methods_send_the_expected_wire_form() {
                 [{"bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4": 0.01}],
                 800000,
                 true,
-                2
+                2,
+                0
             ]),
         ),
         ("combinepsbt", json!([["cHNidP8BAFIC", "cHNidP8BAFID"]])),
         ("joinpsbts", json!([["cHNidP8BAFIC", "cHNidP8BAFID"]])),
-        ("converttopsbt", json!(["hex1", true, false])),
+        ("converttopsbt", json!(["hex1", true, false, 2])),
         (
             "utxoupdatepsbt",
             json!([

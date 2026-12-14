@@ -1,16 +1,16 @@
 //! Response types for the mempool RPCs.
 //!
 //! Transcribed from the `RPCResult` blocks of `src/rpc/mempool.cpp` in
-//! Bitcoin Core v31.1. No struct rejects unknown fields, so a newer node adding
-//! a field does not break deserialization.
+//! Bitcoin Core v31.1, plus the fields v32.1 added. No struct rejects unknown
+//! fields, so a newer node adding a field does not break deserialization.
 
 use super::amount::{Amount, FeeRate, SignedAmount};
 
 /// Result of `getmempoolinfo`.
 ///
-/// `fullrbf` is omitted: Core always sends it as `true` and documents it as
-/// deprecated (`mempool.cpp:1048,1075`), so it carries no information worth
-/// modelling.
+/// `fullrbf` is omitted: nodes before Bitcoin Core v32 always send it as
+/// `true` and document it as deprecated, and v32 drops it unless run with
+/// `-deprecatedrpc=fullrbf`, so it carries no information worth modelling.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct MempoolInfo {
@@ -98,16 +98,33 @@ pub struct MempoolEntryFees {
 /// as the value type in the verbose form of `getrawmempool`,
 /// `getmempoolancestors` and `getmempooldescendants`.
 ///
-/// `bip125-replaceable` is omitted: Core documents it as deprecated
-/// (`mempool.cpp:456`) in favor of full-RBF, where every transaction is
-/// implicitly replaceable.
+/// `bip125-replaceable` is omitted: Core documents it as deprecated in favor
+/// of full-RBF, where every transaction is implicitly replaceable, and v32
+/// drops it unless run with `-deprecatedrpc=bip125`.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct MempoolEntry {
+    /// The larger of the sigop-adjusted size (`-bytespersigop`) and the
+    /// BIP 141 virtual size.
+    ///
+    /// Absent from nodes before Bitcoin Core v32, so `None` there; read
+    /// [`vsize`](Self::vsize) for the same value from any version.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub vsize_adjusted: Option<u64>,
+    /// The sigop-adjusted virtual size: the same value as
+    /// [`vsize_adjusted`](Self::vsize_adjusted). Core documented it as the
+    /// BIP 141 virtual size before v32, but it never was.
+    ///
+    /// Core v32 deprecates it in favour of `vsize_adjusted` and
+    /// `vsize_bip141`, but still sends it.
+    pub vsize: u64,
     /// Virtual transaction size as defined in BIP 141. This is different from
     /// actual serialized size for witness transactions as witness data is
     /// discounted.
-    pub vsize: u64,
+    ///
+    /// Absent from nodes before Bitcoin Core v32, so `None` there.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub vsize_bip141: Option<u64>,
     /// Transaction weight as defined in BIP 141.
     pub weight: u64,
     /// Local time transaction entered pool, in seconds since the epoch.

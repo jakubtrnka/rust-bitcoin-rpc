@@ -1,8 +1,8 @@
 //! Response types for the network RPCs.
 //!
 //! Transcribed from the `RPCResult` blocks of `src/rpc/net.cpp` in Bitcoin
-//! Core v31.1. No struct rejects unknown fields, so a newer node adding a
-//! field does not break deserialization.
+//! Core v31.1, plus the fields v32.1 added. No struct rejects unknown fields,
+//! so a newer node adding a field does not break deserialization.
 
 use std::collections::BTreeMap;
 
@@ -31,6 +31,18 @@ pub struct NetworkInfo {
     /// The time offset, in seconds.
     #[cfg_attr(feature = "serde", serde(rename = "timeoffset"))]
     pub time_offset: i64,
+    /// The configured target for the maximum number of transactions per
+    /// second announced to inbound peers (`-txsendrate`).
+    ///
+    /// Absent from nodes before Bitcoin Core v32, so `None` there.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub tx_send_rate: Option<u32>,
+    /// The global transaction-announcement rate limiter, keyed by connection
+    /// direction (`inbound`, `outbound`).
+    ///
+    /// Absent from nodes before Bitcoin Core v32, so `None` there.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub inv_buckets: Option<BTreeMap<String, InvBucket>>,
     /// The total number of connections.
     pub connections: u64,
     /// The number of inbound connections.
@@ -42,6 +54,12 @@ pub struct NetworkInfo {
     pub network_active: bool,
     /// Information per network.
     pub networks: Vec<NetworkEntry>,
+    /// The SHA256 hash of the asmap data used for IP bucketing, hex-encoded.
+    /// Only present when the node runs with `-asmap`.
+    ///
+    /// Absent from nodes before Bitcoin Core v32, so `None` there.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub asmap_version: Option<String>,
     /// Minimum relay fee rate for transactions.
     #[cfg_attr(feature = "serde", serde(rename = "relayfee"))]
     pub relay_fee: FeeRate,
@@ -63,6 +81,18 @@ pub struct NetworkInfo {
         )
     )]
     pub warnings: Vec<String>,
+}
+
+/// One direction's entry of [`NetworkInfo::inv_buckets`].
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct InvBucket {
+    /// The number of queued transactions waiting to be announced.
+    pub backlog: u64,
+    /// Tokens available to be consumed per transaction.
+    pub count_tok: f64,
+    /// Tokens available to be consumed per byte.
+    pub size_tok: f64,
 }
 
 /// One entry of [`NetworkInfo::networks`].
@@ -95,8 +125,8 @@ pub struct LocalAddress {
 
 /// Data about one connected network peer, as returned by `getpeerinfo`.
 ///
-/// `startingheight` is omitted: it is only present under
-/// `-deprecatedrpc=startingheight`.
+/// `startingheight` is omitted: Bitcoin Core v31 sends it only under
+/// `-deprecatedrpc=startingheight`, and v32 removed it.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct PeerInfo {

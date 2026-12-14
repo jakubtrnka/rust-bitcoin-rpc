@@ -85,4 +85,8 @@ fn round_trip_live_payloads() {
     check("finalized", include_str!("data/psbt_finalized.json"));
     check("taproot_tree", include_str!("data/psbt_taproot_tree.json"));
     check("musig2", include_str!("data/psbt_musig2.json"));
+    // A version 2 PSBT (the v32 `createpsbt` default) after `utxoupdatepsbt`,
+    // captured from bitcoind v32.1 on regtest: no `tx`, and the PSBTv2
+    // global, input and output fields instead.
+    check("v2", include_str!("data/psbt_v2.json"));
 }

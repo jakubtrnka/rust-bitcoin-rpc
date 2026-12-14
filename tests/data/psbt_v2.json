@@ -1,0 +1,81 @@
+{
+  "global_xpubs": [
+  ],
+  "tx_version": 2,
+  "fallback_locktime": 0,
+  "input_count": 1,
+  "output_count": 1,
+  "psbt_version": 2,
+  "proprietary": [
+  ],
+  "unknown": {
+  },
+  "inputs": [
+    {
+      "witness_utxo": {
+        "amount": 50.00000000,
+        "scriptPubKey": {
+          "asm": "0 d29e4671a49f930e862c1ebf35218c651f6040e7",
+          "desc": "addr(bcrt1q620yvudyn7fsap3vr6ln2gvvv50kqs8898mnej)#rwnwru3y",
+          "hex": "0014d29e4671a49f930e862c1ebf35218c651f6040e7",
+          "address": "bcrt1q620yvudyn7fsap3vr6ln2gvvv50kqs8898mnej",
+          "type": "witness_v0_keyhash"
+        }
+      },
+      "non_witness_utxo": {
+        "txid": "305780a66c3747adc134cce45c5b0b1789249263df7ab0d3ef81eab2e4eacc36",
+        "hash": "305780a66c3747adc134cce45c5b0b1789249263df7ab0d3ef81eab2e4eacc36",
+        "version": 2,
+        "size": 131,
+        "vsize": 131,
+        "weight": 524,
+        "locktime": 2,
+        "vin": [
+          {
+            "coinbase": "5300",
+            "sequence": 4294967294
+          }
+        ],
+        "vout": [
+          {
+            "value": 50.00000000,
+            "n": 0,
+            "scriptPubKey": {
+              "asm": "0 d29e4671a49f930e862c1ebf35218c651f6040e7",
+              "desc": "addr(bcrt1q620yvudyn7fsap3vr6ln2gvvv50kqs8898mnej)#rwnwru3y",
+              "hex": "0014d29e4671a49f930e862c1ebf35218c651f6040e7",
+              "address": "bcrt1q620yvudyn7fsap3vr6ln2gvvv50kqs8898mnej",
+              "type": "witness_v0_keyhash"
+            }
+          },
+          {
+            "value": 0.00000000,
+            "n": 1,
+            "scriptPubKey": {
+              "asm": "OP_RETURN aa21a9ede2f61c3f71d1defd3fa999dfa36953755c690689799962b48bebd836974e8cf9",
+              "desc": "raw(6a24aa21a9ede2f61c3f71d1defd3fa999dfa36953755c690689799962b48bebd836974e8cf9)#cav96mf3",
+              "hex": "6a24aa21a9ede2f61c3f71d1defd3fa999dfa36953755c690689799962b48bebd836974e8cf9",
+              "type": "nulldata"
+            }
+          }
+        ]
+      },
+      "previous_txid": "305780a66c3747adc134cce45c5b0b1789249263df7ab0d3ef81eab2e4eacc36",
+      "previous_vout": 0,
+      "sequence": 4294967293
+    }
+  ],
+  "outputs": [
+    {
+      "amount": 1.00000000,
+      "script": {
+        "asm": "0 5a898220fd19332dd175b141d9a1f2e2778e50a1",
+        "desc": "addr(bcrt1qt2ycyg8aryejm5t4k9qang0jufmcu59pc8vjn6)#pcck7522",
+        "hex": "00145a898220fd19332dd175b141d9a1f2e2778e50a1",
+        "address": "bcrt1qt2ycyg8aryejm5t4k9qang0jufmcu59pc8vjn6",
+        "type": "witness_v0_keyhash"
+      }
+    }
+  ],
+  "fee": 49.00000000
+}

@@ -1802,7 +1802,7 @@ fn psbt_decoded_full() {
 
     assert_eq!(p.psbt_version, 0);
     assert_eq!(p.fee, Some(Amount::from_sat(10_000)));
-    assert_eq!(p.tx.version, 2);
+    assert_eq!(p.tx.as_ref().unwrap().version, 2);
     assert_eq!(p.global_xpubs.len(), 1);
     assert_eq!(p.global_xpubs[0].master_fingerprint, "b5da67b1");
     assert_eq!(p.global_xpubs[0].path, "m/84h/1h/0h");
@@ -2102,6 +2102,9 @@ fn v29_mempool_entry_has_no_chunk_fields() {
     assert_eq!(entry.chunk_weight, None);
     assert_eq!(entry.fees.chunk, None);
     assert_eq!(entry.fees.base, Amount::from_sat(141));
+    assert_eq!(entry.vsize, 141);
+    assert_eq!(entry.vsize_adjusted, None);
+    assert_eq!(entry.vsize_bip141, None);
 }
 
 #[test]
@@ -2142,4 +2145,324 @@ fn v29_mining_info_has_no_blockmintxfee() {
     let info: MiningInfo = serde_json::from_value(v).unwrap();
     assert_eq!(info.block_min_tx_fee, None);
     assert_eq!(info.next.height, 967119);
+}
+
+// ---------------------------------------------------------------------------
+// Bitcoin Core v32 wire shapes. Captured verbatim from a v32.1 regtest node
+// unless noted. v32 defaults `createpsbt` and `converttopsbt` to PSBTv2,
+// whose `decodepsbt` has no `tx`, and adds fields that older nodes lack.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn v32_decodepsbt_of_a_version_2_psbt_has_no_tx() {
+    // `createpsbt` with default arguments, then `utxoupdatepsbt`.
+    let v = json!({
+        "global_xpubs": [], "tx_version": 2, "fallback_locktime": 0,
+        "input_count": 1, "output_count": 1, "psbt_version": 2,
+        "proprietary": [], "unknown": {},
+        "inputs": [{
+            "witness_utxo": {"amount": 50.00000000, "scriptPubKey": {
+                "asm": "0 d29e4671a49f930e862c1ebf35218c651f6040e7",
+                "desc": "addr(bcrt1q620yvudyn7fsap3vr6ln2gvvv50kqs8898mnej)#rwnwru3y",
+                "hex": "0014d29e4671a49f930e862c1ebf35218c651f6040e7",
+                "address": "bcrt1q620yvudyn7fsap3vr6ln2gvvv50kqs8898mnej",
+                "type": "witness_v0_keyhash"}},
+            "non_witness_utxo": {
+                "txid": "305780a66c3747adc134cce45c5b0b1789249263df7ab0d3ef81eab2e4eacc36",
+                "hash": "305780a66c3747adc134cce45c5b0b1789249263df7ab0d3ef81eab2e4eacc36",
+                "version": 2, "size": 131, "vsize": 131, "weight": 524, "locktime": 2,
+                "vin": [{"coinbase": "5300", "sequence": 4294967294_u64}],
+                "vout": [
+                    {"value": 50.00000000, "n": 0, "scriptPubKey": {
+                        "asm": "0 d29e4671a49f930e862c1ebf35218c651f6040e7",
+                        "desc": "addr(bcrt1q620yvudyn7fsap3vr6ln2gvvv50kqs8898mnej)#rwnwru3y",
+                        "hex": "0014d29e4671a49f930e862c1ebf35218c651f6040e7",
+                        "address": "bcrt1q620yvudyn7fsap3vr6ln2gvvv50kqs8898mnej",
+                        "type": "witness_v0_keyhash"}},
+                    {"value": 0.00000000, "n": 1, "scriptPubKey": {
+                        "asm": "OP_RETURN aa21a9ede2f61c3f71d1defd3fa999dfa36953755c690689799962b48bebd836974e8cf9",
+                        "desc": "raw(6a24aa21a9ede2f61c3f71d1defd3fa999dfa36953755c690689799962b48bebd836974e8cf9)#cav96mf3",
+                        "hex": "6a24aa21a9ede2f61c3f71d1defd3fa999dfa36953755c690689799962b48bebd836974e8cf9",
+                        "type": "nulldata"}}
+                ]
+            },
+            "previous_txid": "305780a66c3747adc134cce45c5b0b1789249263df7ab0d3ef81eab2e4eacc36",
+            "previous_vout": 0,
+            "sequence": 4294967293_u64
+        }],
+        "outputs": [{
+            "amount": 1.00000000,
+            "script": {
+                "asm": "0 5a898220fd19332dd175b141d9a1f2e2778e50a1",
+                "desc": "addr(bcrt1qt2ycyg8aryejm5t4k9qang0jufmcu59pc8vjn6)#pcck7522",
+                "hex": "00145a898220fd19332dd175b141d9a1f2e2778e50a1",
+                "address": "bcrt1qt2ycyg8aryejm5t4k9qang0jufmcu59pc8vjn6",
+                "type": "witness_v0_keyhash"}
+        }],
+        "fee": 49.00000000
+    });
+    let p: PsbtDecoded = serde_json::from_value(v.clone()).unwrap();
+
+    assert_eq!(p.psbt_version, 2);
+    assert_eq!(p.tx, None);
+    assert_eq!(p.tx_version, Some(2));
+    assert_eq!(p.fallback_locktime, Some(0));
+    assert_eq!(p.input_count, Some(1));
+    assert_eq!(p.output_count, Some(1));
+    assert_eq!(p.inputs_modifiable, None);
+    assert_eq!(p.outputs_modifiable, None);
+    assert_eq!(p.has_sighash_single, None);
+    assert_eq!(p.fee, Some(Amount::from_sat(4_900_000_000)));
+
+    let i = &p.inputs[0];
+    assert_eq!(
+        i.previous_txid.as_deref(),
+        Some("305780a66c3747adc134cce45c5b0b1789249263df7ab0d3ef81eab2e4eacc36")
+    );
+    assert_eq!(i.previous_vout, Some(0));
+    assert_eq!(i.sequence, Some(0xffff_fffd));
+    assert_eq!(i.time_locktime, None);
+    assert_eq!(i.height_locktime, None);
+    assert!(i.witness_utxo.is_some());
+
+    let o = &p.outputs[0];
+    assert_eq!(o.amount, Some(Amount::from_sat(100_000_000)));
+    let script = o.script.as_ref().unwrap();
+    assert_eq!(script.script_type, "witness_v0_keyhash");
+    assert_eq!(
+        script.address.as_deref(),
+        Some("bcrt1qt2ycyg8aryejm5t4k9qang0jufmcu59pc8vjn6")
+    );
+
+    // Serializing omits every absent field, so the wire shape survives a
+    // round trip unchanged.
+    assert_eq!(
+        serde_json::to_value(&p).unwrap()["tx"],
+        serde_json::Value::Null
+    );
+    let back: PsbtDecoded = serde_json::from_value(serde_json::to_value(&p).unwrap()).unwrap();
+    assert_eq!(back, p);
+}
+
+#[test]
+fn v32_decodepsbt_of_a_version_0_psbt_still_has_tx_and_no_v2_fields() {
+    // `createpsbt ... 0 true 2 0` on v32.1: an explicit version 0 PSBT.
+    let v = json!({
+        "tx": {
+            "txid": "0b09b1072f5177bae56197b7df87f52be151c27fcd80164f7db6660a91192f86",
+            "hash": "0b09b1072f5177bae56197b7df87f52be151c27fcd80164f7db6660a91192f86",
+            "version": 2, "size": 82, "vsize": 82, "weight": 328, "locktime": 0,
+            "vin": [{"txid": "305780a66c3747adc134cce45c5b0b1789249263df7ab0d3ef81eab2e4eacc36",
+                     "vout": 0, "scriptSig": {"asm": "", "hex": ""}, "sequence": 4294967293_u64}],
+            "vout": [{"value": 1.00000000, "n": 0, "scriptPubKey": {
+                "asm": "0 3502c07c8ecc214f94bc5bbf268129ea34822c0f",
+                "desc": "addr(bcrt1qx5pvqlywess5l99utwljdqffag6gytq0e0zvtz)#kx6ga5z3",
+                "hex": "00143502c07c8ecc214f94bc5bbf268129ea34822c0f",
+                "address": "bcrt1qx5pvqlywess5l99utwljdqffag6gytq0e0zvtz",
+                "type": "witness_v0_keyhash"}}]
+        },
+        "global_xpubs": [], "psbt_version": 0, "proprietary": [], "unknown": {},
+        "inputs": [{}], "outputs": [{}]
+    });
+    let p: PsbtDecoded = serde_json::from_value(v).unwrap();
+    assert_eq!(p.psbt_version, 0);
+    assert_eq!(p.tx.as_ref().unwrap().vin.len(), 1);
+    assert_eq!(p.tx_version, None);
+    assert_eq!(p.input_count, None);
+    assert_eq!(p.inputs[0].previous_txid, None);
+    assert_eq!(p.outputs[0].amount, None);
+    assert_eq!(p.outputs[0].script, None);
+}
+
+#[test]
+fn v32_decodepsbt_modifiable_flags_and_input_locktimes() {
+    // Hand-built from the v32.1 `decodepsbt` RPCResult: the optional PSBTv2
+    // fields the regtest capture above does not exercise.
+    let v = json!({
+        "global_xpubs": [], "tx_version": 3, "input_count": 1, "output_count": 0,
+        "inputs_modifiable": true, "outputs_modifiable": false, "has_sighash_single": true,
+        "psbt_version": 2, "proprietary": [], "unknown": {},
+        "inputs": [{
+            "previous_txid": "305780a66c3747adc134cce45c5b0b1789249263df7ab0d3ef81eab2e4eacc36",
+            "previous_vout": 1, "time_locktime": 1797265700_u64, "height_locktime": 900000
+        }],
+        "outputs": []
+    });
+    let p: PsbtDecoded = serde_json::from_value(v).unwrap();
+    assert_eq!(p.tx_version, Some(3));
+    assert_eq!(p.fallback_locktime, None);
+    assert_eq!(p.inputs_modifiable, Some(true));
+    assert_eq!(p.outputs_modifiable, Some(false));
+    assert_eq!(p.has_sighash_single, Some(true));
+    assert_eq!(p.inputs[0].sequence, None);
+    assert_eq!(p.inputs[0].time_locktime, Some(1_797_265_700));
+    assert_eq!(p.inputs[0].height_locktime, Some(900_000));
+}
+
+#[test]
+fn v32_mempool_entry_has_both_vsizes_and_no_bip125_replaceable() {
+    let v = json!({
+        "vsize_adjusted": 141, "vsize": 141, "vsize_bip141": 141, "weight": 561,
+        "time": 1797265700, "height": 110,
+        "descendantcount": 1, "descendantsize": 141, "ancestorcount": 1, "ancestorsize": 141,
+        "wtxid": "534dc3da9ee6937049f77bc5fff783e91dacd8dc61f7c4e69d4a05293249c616",
+        "chunkweight": 561,
+        "fees": {"base": 0.00001410, "modified": 0.00001410, "ancestor": 0.00001410,
+                 "descendant": 0.00001410, "chunk": 0.00001410},
+        "depends": [], "spentby": [], "unbroadcast": true
+    });
+    let entry: MempoolEntry = serde_json::from_value(v).unwrap();
+    assert_eq!(entry.vsize_adjusted, Some(141));
+    assert_eq!(entry.vsize, 141);
+    assert_eq!(entry.vsize_bip141, Some(141));
+    assert_eq!(entry.chunk_weight, Some(561));
+}
+
+#[test]
+fn v32_get_raw_transaction_of_a_mempool_tx_has_vsize_adjusted() {
+    let v = json!({
+        "vsize_adjusted": 141,
+        "txid": "2d8f90e79901d9e98a46a2f0cf98dcfd532c00860bca0ba721b9805541067834",
+        "hash": "534dc3da9ee6937049f77bc5fff783e91dacd8dc61f7c4e69d4a05293249c616",
+        "version": 2, "size": 222, "vsize": 141, "weight": 561, "locktime": 110,
+        "vin": [{"txid": "441a3eb80506cc0168f3d5156225357685e6fe1a0e1bd5d057fb28511a7e4de1",
+                 "vout": 0, "scriptSig": {"asm": "", "hex": ""},
+                 "txinwitness": ["3044", "038f"], "sequence": 4294967293_u64}],
+        "vout": [{"value": 1.00000000, "n": 0, "scriptPubKey": {
+            "asm": "0 d29e4671a49f930e862c1ebf35218c651f6040e7",
+            "desc": "addr(bcrt1q620yvudyn7fsap3vr6ln2gvvv50kqs8898mnej)#rwnwru3y",
+            "hex": "0014d29e4671a49f930e862c1ebf35218c651f6040e7",
+            "address": "bcrt1q620yvudyn7fsap3vr6ln2gvvv50kqs8898mnej",
+            "type": "witness_v0_keyhash"}}],
+        "hex": "02000000"
+    });
+    let tx: Transaction = serde_json::from_value(v).unwrap();
+    assert_eq!(tx.vsize_adjusted, Some(141));
+    assert_eq!(tx.vsize, 141);
+}
+
+#[test]
+fn v32_test_mempool_accept_has_both_vsizes() {
+    let v = json!([{
+        "txid": "24b0424e03cd04847eeba143fad73014cdd623c18cca9b60f8debc9a023d2d73",
+        "wtxid": "eb25dac7244de2df962a314207e70ef0a4352e1b4ef8dcc5a130e48eef8e9a64",
+        "allowed": true, "vsize_adjusted": 110, "vsize": 110, "vsize_bip141": 110,
+        "fees": {"base": 0.00100000, "effective-feerate": 0.00909090,
+                 "effective-includes": ["eb25dac7244de2df962a314207e70ef0a4352e1b4ef8dcc5a130e48eef8e9a64"]}
+    }]);
+    let r: Vec<TestMempoolAcceptResult> = serde_json::from_value(v).unwrap();
+    assert_eq!(r[0].allowed, Some(true));
+    assert_eq!(r[0].vsize_adjusted, Some(110));
+    assert_eq!(r[0].vsize, Some(110));
+    assert_eq!(r[0].vsize_bip141, Some(110));
+}
+
+#[test]
+fn v32_network_info_has_tx_relay_rate_limits() {
+    let v = json!({
+        "version": 320100, "subversion": "/Satoshi:32.1.0/", "protocolversion": 70017,
+        "localservices": "0000000000000c09",
+        "localservicesnames": ["NETWORK", "WITNESS", "NETWORK_LIMITED", "P2P_V2"],
+        "localrelay": true, "timeoffset": 0, "tx_send_rate": 14,
+        "inv_buckets": {
+            "inbound": {"backlog": 0, "count_tok": 419, "size_tok": 11999778},
+            "outbound": {"backlog": 0, "count_tok": 419, "size_tok": 11999778}
+        },
+        "networkactive": true, "connections": 0, "connections_in": 0, "connections_out": 0,
+        "networks": [{"name": "ipv4", "limited": false, "reachable": true, "proxy": "",
+                      "proxy_randomize_credentials": false}],
+        "relayfee": 0.00000100, "incrementalfee": 0.00000100, "localaddresses": [],
+        "warnings": []
+    });
+    let info: NetworkInfo = serde_json::from_value(v.clone()).unwrap();
+    assert_eq!(info.tx_send_rate, Some(14));
+    let buckets = info.inv_buckets.as_ref().unwrap();
+    assert_eq!(buckets["inbound"].backlog, 0);
+    assert_eq!(buckets["outbound"].count_tok, 419.0);
+    assert_eq!(buckets["outbound"].size_tok, 11_999_778.0);
+    assert_eq!(info.asmap_version, None);
+
+    // `asmap_version` appears only under `-asmap` (shape from the RPCResult).
+    let mut v = v;
+    v["asmap_version"] = json!("8f4b1ad1d3a1bc3c3d1b1a9f8e2b5b7e0f6a7c2d4e5f60718293a4b5c6d7e8f9");
+    let info: NetworkInfo = serde_json::from_value(v).unwrap();
+    assert_eq!(
+        info.asmap_version.as_deref(),
+        Some("8f4b1ad1d3a1bc3c3d1b1a9f8e2b5b7e0f6a7c2d4e5f60718293a4b5c6d7e8f9")
+    );
+}
+
+#[test]
+fn v32_blockchain_info_background_validation() {
+    // Captured without a snapshot loaded, so no `backgroundvalidation`.
+    let v = json!({
+        "chain": "regtest", "blocks": 110, "headers": 110,
+        "bestblockhash": "1fececa9af0af29ef52c88875a880c2bfa8333fc42760ad0bbf49d4ed63f6243",
+        "bits": "207fffff",
+        "target": "7fffff0000000000000000000000000000000000000000000000000000000000",
+        "difficulty": 4.656542373906925e-10, "time": 1797265720, "mediantime": 1797265719,
+        "verificationprogress": 1, "initialblockdownload": false,
+        "chainwork": "00000000000000000000000000000000000000000000000000000000000000de",
+        "size_on_disk": 32963, "pruned": false, "warnings": []
+    });
+    let info: BlockchainInfo = serde_json::from_value(v.clone()).unwrap();
+    assert_eq!(info.background_validation, None);
+
+    // With an assumeutxo snapshot still validating (shape from the RPCResult).
+    let mut v = v;
+    v["backgroundvalidation"] = json!({
+        "snapshotheight": 880000, "blocks": 412345,
+        "bestblockhash": "00000000000000000003a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6",
+        "mediantime": 1462000000, "chainwork": "000000000000000000000000000000000000000000a1b2c3d4e5f60718293a4b",
+        "verificationprogress": 0.2345
+    });
+    let info: BlockchainInfo = serde_json::from_value(v).unwrap();
+    let bg = info.background_validation.unwrap();
+    assert_eq!(bg.snapshot_height, 880_000);
+    assert_eq!(bg.blocks, 412_345);
+    assert_eq!(bg.median_time, 1_462_000_000);
+    assert_eq!(bg.verification_progress, 0.2345);
+}
+
+#[test]
+fn v32_estimate_smart_fee_with_health_statistics() {
+    // `estimatesmartfee 2 economical '{"verbosity":2}'` on a quiet regtest
+    // node: no estimate, but the health statistics come back regardless.
+    let v = json!({
+        "errors": ["Insufficient data or no feerate found"], "blocks": 0,
+        "mempool_health_statistics": [
+            {"block_height": 110, "block_weight": 0, "mempool_txs_weight": 0},
+            {"block_height": 109, "block_weight": 0, "mempool_txs_weight": 0}
+        ]
+    });
+    let est: FeeEstimate = serde_json::from_value(v).unwrap();
+    assert_eq!(est.feerate, None);
+    assert_eq!(est.estimator, None);
+    let stats = est.mempool_health_statistics.unwrap();
+    assert_eq!(stats.len(), 2);
+    assert_eq!(stats[0].block_height, 110);
+
+    // A successful "auto" estimate names its estimator (shape from the
+    // RPCResult).
+    let v = json!({"feerate": 0.00002000, "estimator": "mempool_policy", "blocks": 2});
+    let est: FeeEstimate = serde_json::from_value(v).unwrap();
+    assert_eq!(est.feerate, Some(FeeRate::from_sat_per_kvb(2_000)));
+    assert_eq!(est.estimator.as_deref(), Some("mempool_policy"));
+    assert_eq!(est.mempool_health_statistics, None);
+}
+
+#[test]
+fn fee_estimate_options_omit_unset_fields() {
+    assert_eq!(
+        serde_json::to_value(FeeEstimateOptions::default()).unwrap(),
+        json!({})
+    );
+    let opts = FeeEstimateOptions {
+        fee_rate_estimator: Some("block_policy".to_string()),
+        verbosity: None,
+    };
+    assert_eq!(
+        serde_json::to_value(opts).unwrap(),
+        json!({"fee_rate_estimator": "block_policy"})
+    );
 }
