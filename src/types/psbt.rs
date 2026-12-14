@@ -2,8 +2,9 @@
 //!
 //! Transcribed from the `RPCResult` blocks of `decodepsbt`, `analyzepsbt`,
 //! `finalizepsbt` and `descriptorprocesspsbt` (`src/rpc/rawtransaction.cpp`)
-//! in Bitcoin Core v31.1. No response struct rejects unknown fields, so a
-//! newer node adding a field does not break deserialization.
+//! in Bitcoin Core v31.1, plus the fields v32.1 added. No response struct
+//! rejects unknown fields, so a newer node adding a field does not break
+//! deserialization.
 
 use std::collections::BTreeMap;
 
@@ -456,6 +457,47 @@ pub struct PsbtInput {
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub hash256_preimages: Option<BTreeMap<String, String>>,
+    /// The txid of the transaction containing the output this input spends.
+    ///
+    /// PSBTv2 only: a version 0 PSBT carries it in [`PsbtDecoded::tx`]
+    /// instead. Absent from nodes before Bitcoin Core v32.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub previous_txid: Option<String>,
+    /// The index of the output this input spends.
+    ///
+    /// PSBTv2 only. Absent from nodes before Bitcoin Core v32.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub previous_vout: Option<u32>,
+    /// The input's sequence number, if set.
+    ///
+    /// PSBTv2 only. Absent from nodes before Bitcoin Core v32.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub sequence: Option<u32>,
+    /// The time-based locktime this input requires, if any.
+    ///
+    /// PSBTv2 only. Absent from nodes before Bitcoin Core v32.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub time_locktime: Option<u32>,
+    /// The height-based locktime this input requires, if any.
+    ///
+    /// PSBTv2 only. Absent from nodes before Bitcoin Core v32.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub height_locktime: Option<u32>,
     /// The signature for a Taproot key path spend, hex-encoded.
     #[cfg_attr(
         feature = "serde",
@@ -550,6 +592,23 @@ pub struct PsbtOutput {
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub bip32_derivs: Option<Vec<PsbtBip32Deriv>>,
+    /// The amount this output pays.
+    ///
+    /// PSBTv2 only: a version 0 PSBT carries it in [`PsbtDecoded::tx`]
+    /// instead. Absent from nodes before Bitcoin Core v32.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub amount: Option<Amount>,
+    /// The output script (scriptPubKey) this output pays to.
+    ///
+    /// PSBTv2 only. Absent from nodes before Bitcoin Core v32.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub script: Option<ScriptPubKey>,
     /// The Taproot x-only internal key, hex-encoded.
     #[cfg_attr(
         feature = "serde",
@@ -590,14 +649,86 @@ pub struct PsbtOutput {
 }
 
 /// Result of `decodepsbt`.
+///
+/// The shape depends on [`psbt_version`](Self::psbt_version). A version 0
+/// PSBT carries the whole unsigned transaction in [`tx`](Self::tx). A
+/// version 2 PSBT (BIP 370, the default `createpsbt` and `converttopsbt`
+/// produce from Bitcoin Core v32 on) has no `tx`: its transaction fields
+/// come back as `tx_version`, `fallback_locktime` and the counts here, and
+/// as `previous_txid`/`previous_vout`/`sequence` on each [`PsbtInput`] and
+/// `amount`/`script` on each [`PsbtOutput`].
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct PsbtDecoded {
     /// The unsigned transaction the PSBT is built around. Same layout as
     /// `decoderawtransaction` produces.
-    pub tx: Transaction,
+    ///
+    /// Present for version 0 PSBTs only, so `None` for a version 2 PSBT.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub tx: Option<Transaction>,
     /// The global BIP 32 extended public keys. Emitted even when empty.
     pub global_xpubs: Vec<PsbtGlobalXpub>,
+    /// The version of the unsigned transaction, not to be confused with
+    /// the PSBT version.
+    ///
+    /// PSBTv2 only. Absent from nodes before Bitcoin Core v32.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub tx_version: Option<u32>,
+    /// The locktime to fall back to if no input requires one.
+    ///
+    /// PSBTv2 only, and even then present only if the PSBT sets it. Absent
+    /// from nodes before Bitcoin Core v32.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub fallback_locktime: Option<u32>,
+    /// The number of inputs.
+    ///
+    /// PSBTv2 only. Absent from nodes before Bitcoin Core v32.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub input_count: Option<u64>,
+    /// The number of outputs.
+    ///
+    /// PSBTv2 only. Absent from nodes before Bitcoin Core v32.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub output_count: Option<u64>,
+    /// Whether inputs can be added or removed.
+    ///
+    /// PSBTv2 only, and present only if the PSBT carries the
+    /// `PSBT_GLOBAL_TX_MODIFIABLE` flags. Absent from nodes before Bitcoin
+    /// Core v32.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub inputs_modifiable: Option<bool>,
+    /// Whether outputs can be added or removed. Present exactly when
+    /// [`inputs_modifiable`](Self::inputs_modifiable) is.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub outputs_modifiable: Option<bool>,
+    /// Whether the PSBT has `SIGHASH_SINGLE` inputs. Present exactly when
+    /// [`inputs_modifiable`](Self::inputs_modifiable) is.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub has_sighash_single: Option<bool>,
     /// The PSBT version number, not to be confused with the unsigned
     /// transaction's version.
     pub psbt_version: u32,

@@ -1,5 +1,5 @@
 {
-  description = "bitcoind-rpc-client: JSON-RPC client for Bitcoin Core (v29 to v31)";
+  description = "bitcoind-rpc-client: JSON-RPC client for Bitcoin Core (v29 to v32)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";

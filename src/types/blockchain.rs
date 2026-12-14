@@ -1,8 +1,8 @@
 //! Response types for the blockchain RPCs.
 //!
 //! Transcribed from the `RPCResult` blocks of `src/rpc/blockchain.cpp` in
-//! Bitcoin Core v31.1. No struct rejects unknown fields, so a newer node adding
-//! a field does not break deserialization.
+//! Bitcoin Core v31.1, plus the fields v32.1 added. No struct rejects unknown
+//! fields, so a newer node adding a field does not break deserialization.
 
 use std::collections::BTreeMap;
 
@@ -39,6 +39,18 @@ pub struct BlockchainInfo {
     /// Estimate of whether this node is in Initial Block Download mode.
     #[cfg_attr(feature = "serde", serde(rename = "initialblockdownload"))]
     pub initial_block_download: bool,
+    /// Progress of the background validation of an assumeutxo snapshot.
+    /// Only present while a node loaded from a snapshot is still validating
+    /// the chain up to it.
+    ///
+    /// Once such a node reaches the tip,
+    /// [`verification_progress`](Self::verification_progress) reads 1.0 and
+    /// [`initial_block_download`](Self::initial_block_download) `false` even
+    /// though this is still running.
+    ///
+    /// Absent from nodes before Bitcoin Core v32, so `None` there.
+    #[cfg_attr(feature = "serde", serde(default, rename = "backgroundvalidation"))]
+    pub background_validation: Option<BackgroundValidation>,
     /// Total amount of work in the active chain, in hexadecimal.
     pub chainwork: String,
     /// Estimated size of the block and undo files on disk.
@@ -69,6 +81,31 @@ pub struct BlockchainInfo {
         )
     )]
     pub warnings: Vec<String>,
+}
+
+/// The background validation state of [`BlockchainInfo::background_validation`].
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct BackgroundValidation {
+    /// The height of the snapshot block. Background validation verifies the
+    /// chain from genesis up to this height.
+    #[cfg_attr(feature = "serde", serde(rename = "snapshotheight"))]
+    pub snapshot_height: u64,
+    /// The height of the most-work chain validated in the background. The
+    /// genesis block has height 0.
+    pub blocks: u64,
+    /// The hash of the best block validated in the background.
+    #[cfg_attr(feature = "serde", serde(rename = "bestblockhash"))]
+    pub best_block_hash: String,
+    /// The median block time of that block, in seconds since the epoch.
+    #[cfg_attr(feature = "serde", serde(rename = "mediantime"))]
+    pub median_time: i64,
+    /// Total amount of work in the background-validated chain, in
+    /// hexadecimal.
+    pub chainwork: String,
+    /// Estimate of background verification progress, in `[0..1]`.
+    #[cfg_attr(feature = "serde", serde(rename = "verificationprogress"))]
+    pub verification_progress: f64,
 }
 
 /// Result of `getblockheader` with `verbose` set to `true`.

@@ -14,10 +14,10 @@ use crate::types::{
     AddressValidation, Amount, Block, BlockHashAndHeight, BlockHeader, BlockTemplate,
     BlockTemplateRequest, BlockWithTxs, BlockchainInfo, ChainTip, CreateRawTransactionInput,
     CreateRawTransactionOutput, DeploymentInfo, DerivedAddresses, DescriptorRange,
-    DescriptorRequest, FeeEstimate, FeeRate, IndexInfo, MempoolEntry, MempoolInfo, MiningInfo,
-    NetTotals, NetworkInfo, PeerInfo, PsbtAnalysis, PsbtDecoded, PsbtFinalization,
-    PsbtProcessResult, RawMempoolSequence, RpcInfo, SighashType, TestMempoolAcceptResult,
-    Transaction, TxOut,
+    DescriptorRequest, FeeEstimate, FeeEstimateOptions, FeeRate, IndexInfo, MempoolEntry,
+    MempoolInfo, MiningInfo, NetTotals, NetworkInfo, PeerInfo, PsbtAnalysis, PsbtDecoded,
+    PsbtFinalization, PsbtProcessResult, RawMempoolSequence, RpcInfo, SighashType,
+    TestMempoolAcceptResult, Transaction, TxOut,
 };
 
 /// Blockchain RPCs.
@@ -424,6 +424,11 @@ pub trait RawTransactionsRpc: RpcCall {
     /// [`create_raw_transaction`](Self::create_raw_transaction); the result is
     /// the same transaction in PSBT form. It is neither signed, nor stored in a
     /// wallet, nor transmitted to the network.
+    ///
+    /// `psbt_version` picks the PSBT format, `0` or `2` (BIP 370). From Bitcoin
+    /// Core v32 the node defaults to `2`; before v32 it only makes version 0
+    /// and rejects the argument, so leave it `None` for those nodes.
+    /// [`join_psbts`](Self::join_psbts) only accepts version 0.
     fn create_psbt(
         &self,
         inputs: &[CreateRawTransactionInput],
@@ -431,6 +436,7 @@ pub trait RawTransactionsRpc: RpcCall {
         locktime: Option<u32>,
         replaceable: Option<bool>,
         version: Option<u32>,
+        psbt_version: Option<u32>,
     ) -> Result<String> {
         self.call(
             "createpsbt",
@@ -440,6 +446,7 @@ pub trait RawTransactionsRpc: RpcCall {
                 json!(locktime),
                 json!(replaceable),
                 json!(version),
+                json!(psbt_version),
             ]),
         )
     }
@@ -477,7 +484,10 @@ pub trait RawTransactionsRpc: RpcCall {
     ///
     /// Unlike [`combine_psbt`](Self::combine_psbt), the inputs are not required
     /// to match: Core errors if the same input appears in more than one of them.
-    /// No input or output ordering is guaranteed.
+    /// No input or output ordering is guaranteed. Every PSBT must be version
+    /// 0: from Bitcoin Core v32, pass `Some(0)` as `psbt_version` to
+    /// [`create_psbt`](Self::create_psbt) or
+    /// [`convert_to_psbt`](Self::convert_to_psbt) to get one.
     fn join_psbts(&self, psbts: &[String]) -> Result<String> {
         self.call("joinpsbts", positional(vec![json!(psbts)]))
     }
@@ -489,15 +499,24 @@ pub trait RawTransactionsRpc: RpcCall {
     /// node — so by default a signed transaction is rejected rather than
     /// silently stripped. Omitting `iswitness` lets the node decide
     /// heuristically whether `hex` is a witness serialization.
+    ///
+    /// `psbt_version` is as for [`create_psbt`](Self::create_psbt): `2` by
+    /// default from Bitcoin Core v32, rejected by nodes before it.
     fn convert_to_psbt(
         &self,
         hex: &str,
         permit_sig_data: Option<bool>,
         iswitness: Option<bool>,
+        psbt_version: Option<u32>,
     ) -> Result<String> {
         self.call(
             "converttopsbt",
-            positional(vec![json!(hex), json!(permit_sig_data), json!(iswitness)]),
+            positional(vec![
+                json!(hex),
+                json!(permit_sig_data),
+                json!(iswitness),
+                json!(psbt_version),
+            ]),
         )
     }
 
@@ -574,14 +593,23 @@ pub trait FeeRpc: RpcCall {
     ///
     /// Uses virtual transaction size as defined in BIP 141 (witness data is
     /// discounted). `estimate_mode` defaults to `"economical"` on the node.
+    ///
+    /// `options` selects the fee rate estimator and verbosity; see
+    /// [`FeeEstimateOptions`]. Bitcoin Core v32 added it, and a node before
+    /// v32 rejects any `options`, so leave it `None` for those.
     fn estimate_smart_fee(
         &self,
         conf_target: u32,
         estimate_mode: Option<&str>,
+        options: Option<&FeeEstimateOptions>,
     ) -> Result<FeeEstimate> {
         self.call(
             "estimatesmartfee",
-            positional(vec![json!(conf_target), json!(estimate_mode)]),
+            positional(vec![
+                json!(conf_target),
+                json!(estimate_mode),
+                serde_json::to_value(options)?,
+            ]),
         )
     }
 }

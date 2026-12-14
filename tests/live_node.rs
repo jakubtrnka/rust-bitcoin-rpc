@@ -191,12 +191,12 @@ fn sync_client_read_only_survey() {
     // signatures, so it gets the unsigned one, not a mempool transaction.
     s.check(
         "convert_to_psbt",
-        client.convert_to_psbt(&unsigned, None, None),
+        client.convert_to_psbt(&unsigned, None, None, None),
     );
     let psbt = s
         .check(
             "create_psbt (pure)",
-            client.create_psbt(&inputs, &outputs, None, None, None),
+            client.create_psbt(&inputs, &outputs, None, None, None, None),
         )
         .unwrap_or_default();
     s.check("decode_psbt", client.decode_psbt(&psbt));
@@ -211,7 +211,10 @@ fn sync_client_read_only_survey() {
         client.finalize_psbt(&psbt, None),
     );
 
-    s.check("estimate_smart_fee", client.estimate_smart_fee(6, None));
+    s.check(
+        "estimate_smart_fee",
+        client.estimate_smart_fee(6, None, None),
+    );
     s.check("uptime", client.uptime());
     s.check("help", client.help(Some("getblockcount")));
     s.check("get_rpc_info", client.get_rpc_info());
@@ -317,7 +320,7 @@ async fn aio_client_read_only_survey() {
     s.check("get_mining_info", client.get_mining_info().await);
     s.check(
         "estimate_smart_fee",
-        client.estimate_smart_fee(6, None).await,
+        client.estimate_smart_fee(6, None, None).await,
     );
     s.check("uptime", client.uptime().await);
     s.check("get_rpc_info", client.get_rpc_info().await);
